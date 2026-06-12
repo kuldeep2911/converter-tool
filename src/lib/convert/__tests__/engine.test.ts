@@ -32,12 +32,13 @@ const { convertOne, convertMany } = await import("@/lib/convert/engine");
 
 describe("convertOne", () => {
   it("validates then converts a single file with the correct output name", async () => {
-    const result = await convertOne("svg-to-png", svgFixtureFile("logo.svg"), {
+    const results = await convertOne("svg-to-png", svgFixtureFile("logo.svg"), {
       outputFormat: "png",
     });
-    expect(result.outputFilename).toBe("logo.png");
-    expect(result.blob.type).toBe("image/png");
-    expect(result.blob.size).toBeGreaterThan(0);
+    expect(results).toHaveLength(1);
+    expect(results[0]?.outputFilename).toBe("logo.png");
+    expect(results[0]?.blob.type).toBe("image/png");
+    expect(results[0]?.blob.size).toBeGreaterThan(0);
   });
 });
 

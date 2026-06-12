@@ -45,11 +45,11 @@ interface ConverterEntry {
  * strings so the bundler can code-split each converter into its own chunk.
  */
 const CONVERTER_LOADERS: Record<string, ConverterEntry> = {
-  // HEIC decoding uses libheif's buffer API, so it can run off-thread in a
-  // Web Worker (preferred — keeps the ~2.7MB WASM and decode work off the main
-  // thread to protect INP).
+  // HEIC uses the CSP-safe `heic-to/csp` build (no eval / no new Function), which
+  // encodes via a DOM <canvas> and therefore must run on the main thread. CSP
+  // safety is non-negotiable and outranks off-thread execution here.
   "heic-to-jpg": {
-    runsOnMainThread: false,
+    runsOnMainThread: true,
     load: () => import("@/lib/tools/converters/heic-to-jpg"),
   },
   // SVG rendering needs an <img> + <canvas> 2D context (DOM only) → main thread.

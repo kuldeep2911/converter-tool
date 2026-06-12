@@ -75,7 +75,8 @@ describe("svg-to-png converter", () => {
 
   it("converts a valid SVG to a PNG blob with the correct filename", async () => {
     const file = new File([VALID_SVG], "logo.svg", { type: "image/svg+xml" });
-    const result = await svgToPng.convert(file, { outputFormat: "png" });
+    const output = await svgToPng.convert(file, { outputFormat: "png" });
+    const result = Array.isArray(output) ? output[0]! : output;
 
     expect(result.outputMimeType).toBe("image/png");
     expect(result.outputFilename).toBe("logo.png");

@@ -54,6 +54,16 @@ export interface ConversionModule {
    * (worker-eligible) when omitted.
    */
   runsOnMainThread?: boolean;
-  /** Convert a single file to the requested output format. */
-  convert(file: File, options: ConversionOptions): Promise<ConversionResult>;
+  /**
+   * Convert a single input file to the requested output format.
+   *
+   * Returns one `ConversionResult`, or an array when a single input naturally
+   * produces several outputs (e.g. one PDF → one PNG per page). The engine
+   * flattens arrays and zips the combined set when there is more than one
+   * output overall.
+   */
+  convert(
+    file: File,
+    options: ConversionOptions,
+  ): Promise<ConversionResult | ConversionResult[]>;
 }

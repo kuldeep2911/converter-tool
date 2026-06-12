@@ -43,7 +43,14 @@ async function handleConvert(message: WorkerInbound): Promise<void> {
     const file = new File([message.fileBuffer], message.fileName, {
       type: message.fileType,
     });
-    const result = await converter.convert(file, message.options);
+    const output = await converter.convert(file, message.options);
+    // The worker message protocol carries a single result; worker-eligible
+    // converters produce exactly one output (multi-output converters run inline).
+    const results = Array.isArray(output) ? output : [output];
+    const result = results[0];
+    if (results.length !== 1 || !result) {
+      throw new Error("Worker converters must produce exactly one result.");
+    }
     ctx.postMessage({
       type: "done",
       id: message.id,

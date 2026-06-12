@@ -37,3 +37,22 @@ export function pdfFixtureFile(name = "doc.pdf"): File {
   const content = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
   return new File([content], name, { type: "application/pdf" });
 }
+
+/**
+ * A minimal 2-page PDF `File` (catalog → pages tree with two page nodes). The
+ * structure is genuine 2-page markup; pdf.js parsing is mocked in tests, so the
+ * exact xref is not relied upon here.
+ */
+export function twoPagePdfFixtureFile(name = "sample.pdf"): File {
+  const content = [
+    "%PDF-1.4",
+    "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj",
+    "2 0 obj<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>endobj",
+    "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj",
+    "4 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj",
+    "trailer<</Root 1 0 R>>",
+    "%%EOF",
+    "",
+  ].join("\n");
+  return new File([content], name, { type: "application/pdf" });
+}

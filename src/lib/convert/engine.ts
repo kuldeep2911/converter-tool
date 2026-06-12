@@ -55,14 +55,16 @@ export interface ConvertManyResult {
 /**
  * Convert a single file: validate → load converter (lazily) → run.
  *
- * DOM-dependent converters run inline; worker-eligible ones run off-thread.
- * Crucially, the worker path never imports the converter on the main thread.
+ * Returns an array because one input may yield several outputs (e.g. a PDF's
+ * pages). DOM-dependent converters run inline; worker-eligible ones run
+ * off-thread. Crucially, the worker path never imports the converter on the
+ * main thread.
  */
 export async function convertOne(
   slug: string,
   file: File,
   options: ConversionOptions,
-): Promise<ConversionResult> {
+): Promise<ConversionResult[]> {
   const tool = getToolBySlug(slug);
   if (!tool) {
     throw new Error(`Unknown or unavailable tool "${slug}".`);
@@ -72,9 +74,11 @@ export async function convertOne(
 
   if (runsOnMainThread(slug)) {
     const converter = await getConverter(slug);
-    return converter.convert(file, options);
+    const output = await converter.convert(file, options);
+    return Array.isArray(output) ? output : [output];
   }
-  return runInWorker(slug, file, options);
+  // Worker converters currently produce a single result.
+  return [await runInWorker(slug, file, options)];
 }
 
 /**
@@ -100,7 +104,7 @@ export async function convertMany(
 
   for (const [index, file] of files.entries()) {
     try {
-      results.push(await convertOne(slug, file, options));
+      results.push(...(await convertOne(slug, file, options)));
     } catch (error) {
       errors.push({
         file: file.name,
