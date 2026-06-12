@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   type ConsentValue,
+  CONSENT_CHANGED_EVENT,
   OPEN_CONSENT_EVENT,
   readConsentCookie,
   updateConsentMode,
@@ -35,6 +36,10 @@ export function ConsentBanner() {
   const choose = (value: ConsentValue) => {
     writeConsentCookie(value);
     updateConsentMode(value);
+    // Notify ad slots / the ad-network loader so they react immediately.
+    window.dispatchEvent(
+      new CustomEvent<ConsentValue>(CONSENT_CHANGED_EVENT, { detail: value }),
+    );
     setVisible(false);
   };
 

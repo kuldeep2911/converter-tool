@@ -6,6 +6,7 @@ import { SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import { CONSENT_DEFAULT_SNIPPET } from "@/lib/consent/consent";
 import { Footer } from "@/components/layout/Footer";
 import { ConsentBanner } from "@/components/consent/ConsentBanner";
+import { AdNetworkScript } from "@/lib/ads/provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -56,6 +57,8 @@ export default async function RootLayout({
         <div className="flex flex-1 flex-col">{children}</div>
         <Footer />
         <ConsentBanner />
+        {/* AdSense loader — self-gated on production + publisher id + consent. */}
+        <AdNetworkScript nonce={nonce} />
       </body>
     </html>
   );

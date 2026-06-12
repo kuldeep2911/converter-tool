@@ -12,6 +12,12 @@ import { fileURLToPath } from "node:url";
  *   the same specifiers as application code.
  */
 export default defineConfig({
+  // Use React's automatic JSX runtime so test/component files don't need an
+  // explicit `import React` (matches the Next.js/SWC transform).
+  esbuild: {
+    jsx: "automatic",
+    jsxImportSource: "react",
+  },
   test: {
     globals: true,
     environment: "node",

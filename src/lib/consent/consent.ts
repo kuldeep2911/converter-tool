@@ -19,6 +19,9 @@ export const CONSENT_MAX_AGE = 60 * 60 * 24 * 365;
 /** Window event the footer's "Manage cookies" link dispatches to reopen the banner. */
 export const OPEN_CONSENT_EVENT = "ch:open-consent";
 
+/** Window event dispatched (with the new ConsentValue as detail) when the choice changes. */
+export const CONSENT_CHANGED_EVENT = "ch:consent-changed";
+
 declare global {
   interface Window {
     dataLayer?: unknown[];

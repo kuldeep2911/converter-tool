@@ -9,6 +9,7 @@ import {
   convertMany,
   triggerDownload,
 } from "@/lib/convert/engine";
+import { AdSlot } from "@/components/ads/AdSlot";
 
 type Status = "idle" | "converting" | "done";
 
@@ -23,7 +24,14 @@ interface ResultView extends ConversionResult {
  * shared engine, and offers per-file + ZIP downloads. Files are processed
  * entirely in the browser — nothing is ever uploaded.
  */
-export function ConverterWidget({ config }: { config: ToolConfig }) {
+export function ConverterWidget({
+  config,
+  resultAdHeight,
+}: {
+  config: ToolConfig;
+  /** When set, an in-result ad slot is shown after a successful conversion. */
+  resultAdHeight?: number;
+}) {
   const { input, output } = config;
   const allowMultiple = input.maxBatchFiles > 1;
 
@@ -326,6 +334,12 @@ export function ConverterWidget({ config }: { config: ToolConfig }) {
                 </li>
               ))}
             </ul>
+          )}
+
+          {/* In-result ad: revealed only after a successful conversion — the
+              highest-value, least-intrusive moment, below the downloads. */}
+          {resultAdHeight !== undefined && outcome.results.length > 0 && (
+            <AdSlot placement="in-result" reservedHeight={resultAdHeight} />
           )}
         </div>
       )}
