@@ -1,0 +1,8 @@
+# Normalize line endings: store LF in the repository for text files.
+# (The working tree keeps platform-native endings on checkout.)
+* text=auto
+
+# Files that must stay LF regardless of platform (run via sh / parsed strictly).
+*.sh text eol=lf
+.husky/** text eol=lf
+package-lock.json text eol=lf
