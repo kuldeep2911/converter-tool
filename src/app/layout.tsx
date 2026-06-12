@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
+import { CONSENT_DEFAULT_SNIPPET } from "@/lib/consent/consent";
+import { Footer } from "@/components/layout/Footer";
+import { ConsentBanner } from "@/components/consent/ConsentBanner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,17 +32,31 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The per-request CSP nonce set by middleware. Used to authorize the inline
+  // Consent Mode default script under the strict script-src policy.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {/* Google Consent Mode default (denied) — must run before any ad/
+            analytics script. Authorized by the CSP nonce. */}
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: CONSENT_DEFAULT_SNIPPET }}
+        />
+        <div className="flex flex-1 flex-col">{children}</div>
+        <Footer />
+        <ConsentBanner />
+      </body>
     </html>
   );
 }

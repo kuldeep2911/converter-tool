@@ -16,6 +16,8 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    // Playwright e2e specs live in src/e2e and use the Playwright runner, not Vitest.
+    exclude: ["src/e2e/**", "node_modules/**"],
   },
   resolve: {
     alias: {

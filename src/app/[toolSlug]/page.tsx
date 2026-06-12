@@ -6,12 +6,14 @@ import { ToolPageTemplate } from "@/components/tool/ToolPageTemplate";
 /**
  * The SINGLE dynamic route that renders every tool from its config.
  *
- * Adding a tool to the registry makes a fully SEO-correct, statically generated
- * page appear here — there is no per-tool page code anywhere in the app.
+ * Adding a tool to the registry makes a fully SEO-correct page appear here —
+ * there is no per-tool page code anywhere in the app.
+ *
+ * Rendering note: the strict per-request CSP nonce (set in middleware and read
+ * in the root layout) requires dynamic rendering, so this route is SSR rather
+ * than `force-static`. The HTML output is identical and fully crawlable;
+ * `generateStaticParams` still enumerates the known tool slugs.
  */
-
-// Pre-render every live tool at build time; nothing is rendered on demand.
-export const dynamic = "force-static";
 
 interface ToolPageParams {
   params: Promise<{ toolSlug: string }>;

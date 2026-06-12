@@ -1,0 +1,9 @@
+# ads.txt — Authorized Digital Sellers (https://iabtechlab.com/ads-txt/)
+#
+# After your Google AdSense account is approved, replace pub-0000000000000000
+# below with YOUR AdSense publisher ID and uncomment the line. This authorizes
+# Google to sell ad inventory on this domain and is required for AdSense to serve.
+#
+# Format: <domain>, <publisher id>, <relationship>, <certification authority id>
+#
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

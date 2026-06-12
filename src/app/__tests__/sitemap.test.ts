@@ -23,4 +23,13 @@ describe("sitemap", () => {
     expect(urls.every((url) => !url.includes("/admin"))).toBe(true);
     expect(urls.every((url) => !url.includes("/api"))).toBe(true);
   });
+
+  it("includes the policy/info pages", () => {
+    for (const path of ["/about", "/contact", "/privacy", "/cookie-policy"]) {
+      expect(
+        urls.some((url) => url.endsWith(path)),
+        `sitemap missing ${path}`,
+      ).toBe(true);
+    }
+  });
 });
