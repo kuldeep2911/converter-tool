@@ -66,7 +66,7 @@ export function ToolPageTemplate({ config }: { config: ToolConfig }) {
         <AdSlot placement="top" reservedHeight={90} />
 
         {/* The conversion widget (client island) */}
-        <ToolWidgetMount slug={config.slug} toolName={config.seo.h1} />
+        <ToolWidgetMount config={config} />
 
         {/* Post-conversion / in-result ad slot */}
         <AdSlot placement="in-result" reservedHeight={280} />

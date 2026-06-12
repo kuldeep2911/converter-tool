@@ -45,6 +45,15 @@ export interface ConversionResult {
 export interface ConversionModule {
   /** Must equal the owning `ToolConfig.slug`. */
   slug: string;
+  /**
+   * When `true`, this converter MUST run on the main thread because it needs
+   * browser DOM APIs unavailable in a Web Worker (e.g. an `<img>` element or a
+   * `<canvas>` 2D context). The engine reads the equivalent flag from the
+   * registry to route work WITHOUT importing this module, so the decision never
+   * forces a heavy library onto the main thread. Defaults to `false`
+   * (worker-eligible) when omitted.
+   */
+  runsOnMainThread?: boolean;
   /** Convert a single file to the requested output format. */
   convert(file: File, options: ConversionOptions): Promise<ConversionResult>;
 }
