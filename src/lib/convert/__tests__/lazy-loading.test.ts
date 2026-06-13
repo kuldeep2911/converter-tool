@@ -1,17 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { buildStaticImportGraph } from "@/test/helpers/importGraph";
 
 /**
  * Bundle-safety guard (architectural test).
  *
- * Walks the STATIC import graph reachable from the dynamic tool page
- * (`src/app/[toolSlug]/page.tsx`), following only static `import`/`export ...
- * from` edges and deliberately NOT following dynamic `import()` calls. It then
- * asserts that:
- *   1. no heavy library (`heic-to`, `pdfjs-dist`) is statically imported, and
- *   2. the converter modules themselves never appear in the static graph —
- *      they are reachable only via the registry's dynamic-import map.
+ * Uses the shared static import-graph scanner to assert that, starting from the
+ * dynamic tool page (`src/app/[toolSlug]/page.tsx`):
+ *   1. no heavy library (`heic-to`, `pdfjs-dist`, `dompurify`) is statically
+ *      imported, and
+ *   2. the converter modules never appear in the static graph — they are
+ *      reachable only via the registry's dynamic-import map.
  * If a heavy lib ever leaks into a page chunk, this fails loudly without needing
  * a production build.
  */
@@ -28,98 +27,8 @@ const CONVERTER_MODULES = [
   "lib/tools/converters/svg-to-png",
 ];
 
-/** Strip block and line comments (keeping `://` in URLs) so they don't match. */
-function stripComments(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
-}
-
-/**
- * Extract STATIC import/export specifiers from source. The character classes
- * exclude `(` so dynamic `import(...)` is never matched, and `import.meta` is
- * ignored (no `from`, and `.` then `)` breaks the run before a quote).
- */
-function staticSpecifiers(source: string): string[] {
-  const code = stripComments(source);
-  const specifiers: string[] = [];
-  const patterns = [
-    /\bimport\b(?:[^'"();]|\n)*?\bfrom\s*['"]([^'"]+)['"]/g, // import ... from "x"
-    /\bexport\b(?:[^'"();]|\n)*?\bfrom\s*['"]([^'"]+)['"]/g, // export ... from "x"
-    /\bimport\s*['"]([^'"]+)['"]/g, // side-effect import "x"
-  ];
-  for (const pattern of patterns) {
-    let match: RegExpExecArray | null;
-    while ((match = pattern.exec(code)) !== null) {
-      if (match[1]) {
-        specifiers.push(match[1]);
-      }
-    }
-  }
-  return specifiers;
-}
-
-/** Resolve a local specifier to an existing .ts/.tsx file, else null (bare/non-ts). */
-function resolveLocalFile(specifier: string, fromFile: string): string | null {
-  let base: string;
-  if (specifier.startsWith("@/")) {
-    base = join(SRC, specifier.slice(2));
-  } else if (specifier.startsWith("./") || specifier.startsWith("../")) {
-    base = resolve(dirname(fromFile), specifier);
-  } else {
-    return null; // bare package specifier
-  }
-  const candidates = [
-    base,
-    `${base}.ts`,
-    `${base}.tsx`,
-    join(base, "index.ts"),
-    join(base, "index.tsx"),
-  ];
-  for (const candidate of candidates) {
-    if (
-      (candidate.endsWith(".ts") || candidate.endsWith(".tsx")) &&
-      existsSync(candidate)
-    ) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-function buildStaticGraph(entry: string): {
-  visited: Set<string>;
-  bareSpecifiers: Set<string>;
-} {
-  const visited = new Set<string>();
-  const bareSpecifiers = new Set<string>();
-  const stack = [entry];
-
-  while (stack.length > 0) {
-    const file = stack.pop() as string;
-    if (visited.has(file)) {
-      continue;
-    }
-    visited.add(file);
-
-    const source = readFileSync(file, "utf8");
-    for (const specifier of staticSpecifiers(source)) {
-      const local = resolveLocalFile(specifier, file);
-      if (local) {
-        if (!visited.has(local)) {
-          stack.push(local);
-        }
-      } else if (!specifier.startsWith(".") && !specifier.startsWith("@/")) {
-        bareSpecifiers.add(specifier);
-      }
-    }
-  }
-
-  return { visited, bareSpecifiers };
-}
-
 describe("lazy-loading bundle guard", () => {
-  const { visited, bareSpecifiers } = buildStaticGraph(ENTRY);
+  const { visited, bareSpecifiers } = buildStaticImportGraph(ENTRY);
 
   it("the page's static import graph contains no heavy libraries", () => {
     for (const lib of HEAVY_LIBS) {

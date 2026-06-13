@@ -1,5 +1,5 @@
 import type { ToolConfig } from "@/lib/tools/types";
-import { SITE_NAME, absoluteUrl } from "@/lib/site";
+import { SITE_NAME, SITE_TAGLINE, absoluteUrl } from "@/lib/site";
 
 /**
  * JSON-LD structured-data builders.
@@ -120,4 +120,30 @@ export function buildAllToolLd(tool: ToolConfig): JsonLdObject[] {
     buildHowToLd(tool),
     buildFaqLd(tool),
   ];
+}
+
+/** WebSite — identifies the site itself (homepage structured data). */
+export function buildWebSiteLd(): JsonLdObject {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    url: absoluteUrl("/"),
+    description: SITE_TAGLINE,
+  };
+}
+
+/** ItemList — the catalogue of tools linked from the homepage. */
+export function buildItemListLd(tools: ToolConfig[]): JsonLdObject {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: `${SITE_NAME} tools`,
+    itemListElement: tools.map((tool, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: tool.seo.h1,
+      url: absoluteUrl(tool.seo.canonicalPath),
+    })),
+  };
 }
