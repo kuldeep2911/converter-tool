@@ -1,3 +1,14 @@
+# ConverterHub
+
+[![CI](https://github.com/kuldeep2911/converter-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/kuldeep2911/converter-tool/actions/workflows/ci.yml)
+
+Free, privacy-first file converters that run **entirely in your browser** — files
+never leave your device. Built with Next.js 15 (App Router), TypeScript (strict),
+and Tailwind CSS.
+
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for the branch model and CI gates,
+and [docs/DEPLOY.md](docs/DEPLOY.md) for Vercel deployment.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
