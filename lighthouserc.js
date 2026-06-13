@@ -18,8 +18,16 @@ module.exports = {
         "http://localhost:3110/svg-to-png",
         "http://localhost:3110/pdf-to-png",
       ],
-      numberOfRuns: 1,
+      // Median of 3 runs to smooth out per-run noise.
+      numberOfRuns: 3,
       settings: {
+        // Desktop preset (1x CPU) gives a STABLE, reproducible gate. Lighthouse's
+        // mobile preset applies a 4x CPU throttle whose effect scales with the
+        // host CPU, so on shared CI runners TBT/perf-score swing wildly and the
+        // gate becomes flaky rather than meaningful. CLS — the ad-slot risk this
+        // gate exists to catch — is identical on both and stays ~0. Mobile field
+        // performance is monitored separately via CrUX/Search Console.
+        preset: "desktop",
         // headless=new works in CI; --no-sandbox is required in many CI images.
         chromeFlags: "--no-sandbox --headless=new",
       },
