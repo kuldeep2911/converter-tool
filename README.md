@@ -3,45 +3,73 @@
 [![CI](https://github.com/kuldeep2911/converter-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/kuldeep2911/converter-tool/actions/workflows/ci.yml)
 
 Free, privacy-first file converters that run **entirely in your browser** — files
-never leave your device. Built with Next.js 15 (App Router), TypeScript (strict),
-and Tailwind CSS.
+never leave your device. There are no uploads, no sign-up, and no limits; the
+only revenue is display advertising. Built with Next.js 15 (App Router),
+TypeScript (strict), and Tailwind CSS, and hosted on Vercel.
 
-See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for the branch model and CI gates,
-and [docs/DEPLOY.md](docs/DEPLOY.md) for Vercel deployment.
+## Tools
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+| Tool | Route | Engine |
+|------|-------|--------|
+| HEIC → JPG | `/heic-to-jpg` | libheif WASM (`heic-to/csp`) |
+| SVG → PNG | `/svg-to-png` | native Canvas API |
+| PDF → PNG | `/pdf-to-png` | Mozilla `pdfjs-dist` |
+| WebP → PNG | `/webp-to-png` | _coming soon_ |
 
-## Getting Started
+## Why it's different
 
-First, run the development server:
+- **Your files never leave your device.** Conversions run client-side via
+  WebAssembly / Canvas / pdf.js. There is no upload endpoint — a test
+  (`test_no_upload_anywhere`) enforces it.
+- **Fast & SEO-first.** Each tool is a crawlable landing page with a unique
+  title/meta, single `<h1>`, canonical, 200–400 words of content, and FAQ + HowTo
+  + SoftwareApplication + BreadcrumbList JSON-LD.
+- **Core Web Vitals as a hard gate.** Heavy libraries lazy-load only on file
+  selection; every ad slot reserves fixed space (CLS ≈ 0); Lighthouse budgets run
+  in CI with ad slots present.
+- **Strict security.** Per-request nonce CSP (no blanket `unsafe-eval`), full
+  security headers, SVG sanitized with DOMPurify, and MIME + extension + magic-byte
+  validation before processing.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Architecture: the plug-in tool registry
+
+Adding a tool is **one config object + one converter module + one registry line**.
+The dynamic route, SEO metadata, sitemap entry, JSON-LD, and ad slots are all
+generated from the config — there is no per-tool page code.
+
+```
+src/lib/tools/
+  types.ts            ToolConfig contract
+  registry.ts         TOOL_REGISTRY + lazy converter import map
+  configs/*.ts        one config per tool
+  converters/*.ts     one conversion module per tool (dynamically imported)
+src/lib/convert/      validation, Web Worker harness, engine (batch + ZIP)
+src/app/[toolSlug]/   the single dynamic page that renders every tool
+src/lib/ads/          provider-agnostic ad layer (swap network = one file)
+src/lib/security/     CSP builder (applied via middleware with a nonce)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Development
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+npm run dev          # http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Quality gates (also run in CI):
 
-## Learn More
+```bash
+npm run lint
+npm run type-check
+npm run test         # Vitest unit/integration
+npm run build
+npm run test:e2e     # Playwright (build first)
+npx lhci autorun     # Lighthouse CWV budgets (build with NEXT_PUBLIC_ADS_FILLER=1)
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Docs
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) — branch model, CI gates, branch protection
+- [docs/DEPLOY.md](docs/DEPLOY.md) — Vercel setup (prod = `main`, preview = `develop`)
+- [docs/LAUNCH.md](docs/LAUNCH.md) — go-live checklist
+- [.env.example](.env.example) — environment variables (ads/analytics are production-only)

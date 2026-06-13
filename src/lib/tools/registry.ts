@@ -3,6 +3,7 @@ import type { ConversionModule } from "@/lib/tools/converters/types";
 import { heicToJpgConfig } from "@/lib/tools/configs/heic-to-jpg";
 import { svgToPngConfig } from "@/lib/tools/configs/svg-to-png";
 import { pdfToPngConfig } from "@/lib/tools/configs/pdf-to-png";
+import { webpToPngConfig } from "@/lib/tools/configs/webp-to-png";
 
 /**
  * The plug-in tool registry.
@@ -16,6 +17,7 @@ export const TOOL_REGISTRY: ToolConfig[] = [
   heicToJpgConfig,
   svgToPngConfig,
   pdfToPngConfig,
+  webpToPngConfig,
 ];
 
 /**
