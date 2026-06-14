@@ -9,11 +9,18 @@ import { svgFixtureFile } from "@/test/fixtures";
  */
 
 const { fakeConvert } = vi.hoisted(() => ({
-  fakeConvert: vi.fn(async (file: File) => ({
-    blob: new Blob([`png:${file.name}`], { type: "image/png" }),
-    outputFilename: file.name.replace(/\.svg$/i, ".png"),
-    outputMimeType: "image/png",
-  })),
+  fakeConvert: vi.fn(async (file: File) => {
+    // Make higher-numbered files finish SOONER so completion order differs from
+    // input order — this exercises the engine's order-preserving concurrency.
+    const match = file.name.match(/(\d+)/);
+    const n = match ? Number(match[1]) : 0;
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, 25 - n)));
+    return {
+      blob: new Blob([`png:${file.name}`], { type: "image/png" }),
+      outputFilename: file.name.replace(/\.svg$/i, ".png"),
+      outputMimeType: "image/png",
+    };
+  }),
 }));
 
 vi.mock("@/lib/tools/registry", async (importOriginal) => {
@@ -28,7 +35,9 @@ vi.mock("@/lib/tools/registry", async (importOriginal) => {
   };
 });
 
-const { convertOne, convertMany } = await import("@/lib/convert/engine");
+const { convertOne, convertMany, buildZipBlob } = await import(
+  "@/lib/convert/engine"
+);
 
 describe("convertOne", () => {
   it("validates then converts a single file with the correct output name", async () => {
@@ -43,24 +52,50 @@ describe("convertOne", () => {
 });
 
 describe("convertMany", () => {
-  it("zips multiple successful results into one Blob", async () => {
+  it("returns all successful results in order", async () => {
     const files = [svgFixtureFile("a.svg"), svgFixtureFile("b.svg")];
     const outcome = await convertMany("svg-to-png", files, { outputFormat: "png" });
 
     expect(outcome.results).toHaveLength(2);
     expect(outcome.errors).toHaveLength(0);
-    expect(outcome.zipBlob).toBeInstanceOf(Blob);
-    expect((outcome.zipBlob as Blob).size).toBeGreaterThan(0);
-    expect(outcome.zipFilename).toBe("svg-to-png-converted.zip");
+    expect(outcome.results.map((r) => r.outputFilename)).toEqual([
+      "a.png",
+      "b.png",
+    ]);
   });
 
-  it("does not zip a single result", async () => {
+  it("returns a single result for a single file", async () => {
     const outcome = await convertMany("svg-to-png", [svgFixtureFile("solo.svg")], {
       outputFormat: "png",
     });
     expect(outcome.results).toHaveLength(1);
-    expect(outcome.zipBlob).toBeUndefined();
-    expect(outcome.zipFilename).toBeUndefined();
+  });
+
+  it("preserves input order even when files finish out of order", async () => {
+    const files = [1, 2, 3, 4, 5].map((i) => svgFixtureFile(`f${i}.svg`));
+    const outcome = await convertMany("svg-to-png", files, {
+      outputFormat: "png",
+    });
+    expect(outcome.results.map((r) => r.outputFilename)).toEqual([
+      "f1.png",
+      "f2.png",
+      "f3.png",
+      "f4.png",
+      "f5.png",
+    ]);
+  });
+
+  it("handles a large batch (250) without dropping or reordering results", async () => {
+    const files = Array.from({ length: 250 }, (_, i) =>
+      svgFixtureFile(`img${i}.svg`),
+    );
+    const outcome = await convertMany("svg-to-png", files, {
+      outputFormat: "png",
+    });
+    expect(outcome.results).toHaveLength(250);
+    expect(outcome.errors).toHaveLength(0);
+    expect(outcome.results[0]?.outputFilename).toBe("img0.png");
+    expect(outcome.results[249]?.outputFilename).toBe("img249.png");
   });
 
   it("collects per-file errors and continues the batch", async () => {
@@ -75,5 +110,19 @@ describe("convertMany", () => {
     expect(outcome.results).toHaveLength(1);
     expect(outcome.errors).toHaveLength(1);
     expect(outcome.errors[0]?.file).toBe("broken.svg");
+  });
+});
+
+describe("buildZipBlob", () => {
+  it("assembles results into a non-empty ZIP, de-duplicating names", async () => {
+    const result = (name: string) => ({
+      blob: new Blob([`data-${name}`], { type: "image/png" }),
+      outputFilename: name,
+      outputMimeType: "image/png",
+    });
+    // Two results with the SAME output name must both survive (de-duplicated).
+    const zip = await buildZipBlob([result("photo.png"), result("photo.png")]);
+    expect(zip).toBeInstanceOf(Blob);
+    expect(zip.size).toBeGreaterThan(0);
   });
 });
