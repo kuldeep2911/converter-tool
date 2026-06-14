@@ -15,6 +15,11 @@ import {
   validateFile,
 } from "@/lib/convert/validate";
 import { runInWorker } from "@/lib/convert/workerClient";
+import {
+  HEIC_WORKER_POOL_SLUG,
+  convertHeicBatch,
+  supportsHeicWorkerPool,
+} from "@/lib/convert/heicWorkerPool";
 
 /**
  * The conversion orchestrator — generic glue every tool reuses.
@@ -47,9 +52,6 @@ export interface ConvertManyResult {
   results: ConversionResult[];
   /** Per-file failures; the batch continues past individual errors. */
   errors: PerFileError[];
-  /** A single ZIP of all results — present only when there is more than one. */
-  zipBlob?: Blob;
-  zipFilename?: string;
 }
 
 /**
@@ -82,8 +84,42 @@ export async function convertOne(
 }
 
 /**
- * Convert many files. Validates the batch size, converts each file (continuing
- * past per-file failures), and — when more than one succeeds — zips the results
+ * Maximum conversions in flight at once (a sliding window).
+ *
+ * Deliberately bounded: each in-flight conversion can hold a full-resolution
+ * decoded bitmap, so an unbounded/huge value would risk out-of-memory crashes on
+ * large batches of large photos. JavaScript is single-threaded, so CPU-bound
+ * decoding (e.g. libheif) cannot truly run in parallel regardless — this
+ * concurrency overlaps the async file-read/encode steps for a real throughput
+ * win while keeping peak memory safe even at the 250-file cap.
+ */
+const CONVERSION_CONCURRENCY = 8;
+
+/**
+ * Run `worker(index)` for every index in [0, count) with at most `limit` in
+ * flight at any moment (sliding-window concurrency).
+ */
+async function runWithConcurrency(
+  count: number,
+  limit: number,
+  worker: (index: number) => Promise<void>,
+): Promise<void> {
+  let nextIndex = 0;
+  const runLane = async (): Promise<void> => {
+    while (nextIndex < count) {
+      const index = nextIndex;
+      nextIndex += 1;
+      await worker(index);
+    }
+  };
+  const lanes = Array.from({ length: Math.min(limit, count) }, () => runLane());
+  await Promise.all(lanes);
+}
+
+/**
+ * Convert many files with bounded parallelism. Validates the batch size,
+ * converts files concurrently (continuing past per-file failures), preserves
+ * input order in the results, and — when more than one output exists — zips them
  * into a single Blob via `client-zip`.
  */
 export async function convertMany(
@@ -99,42 +135,55 @@ export async function convertMany(
 
   validateBatch(files, tool.input);
 
-  const results: ConversionResult[] = [];
-  const errors: PerFileError[] = [];
+  // HEIC decoding is CPU-heavy (libheif WASM). Where the browser supports it,
+  // run a pool of Web Workers for GENUINE multi-core parallelism (each worker
+  // decodes off-thread via OffscreenCanvas). The main-thread path below is the
+  // fallback for older browsers.
+  if (slug === HEIC_WORKER_POOL_SLUG && supportsHeicWorkerPool()) {
+    return convertHeicBatch(files, options, onProgress);
+  }
 
-  for (const [index, file] of files.entries()) {
+  const total = files.length;
+  // Indexed slots keep results in input order regardless of completion order.
+  const perFile: ConversionResult[][] = new Array(total);
+  const errors: PerFileError[] = [];
+  let completed = 0;
+
+  const processIndex = async (index: number): Promise<void> => {
+    const file = files[index] as File;
     try {
-      results.push(...(await convertOne(slug, file, options)));
+      perFile[index] = await convertOne(slug, file, options);
     } catch (error) {
+      perFile[index] = [];
       errors.push({
         file: file.name,
         code: error instanceof FileValidationError ? error.code : undefined,
         message: error instanceof Error ? error.message : String(error),
       });
+    } finally {
+      completed += 1;
+      onProgress?.({ completed, total, currentFile: file.name });
     }
-    onProgress?.({
-      completed: index + 1,
-      total: files.length,
-      currentFile: file.name,
-    });
-  }
+  };
 
-  if (results.length > 1) {
-    return {
-      results,
-      errors,
-      zipBlob: await zipResults(results),
-      zipFilename: `${slug}-converted.zip`,
-    };
-  }
+  await runWithConcurrency(total, CONVERSION_CONCURRENCY, processIndex);
 
-  return { results, errors };
+  // Zipping is deferred to download time (see `downloadResultsAsZip`) so the ZIP
+  // is never held in memory unless/until the user asks for it — and on supporting
+  // browsers it is streamed straight to disk, never materialized at all.
+  return { results: perFile.flat(), errors };
 }
 
-/** Zip results into one Blob, de-duplicating any colliding output filenames. */
-async function zipResults(results: ConversionResult[]): Promise<Blob> {
+/** A single entry to place in a ZIP. */
+interface ZipEntry {
+  name: string;
+  input: Blob;
+}
+
+/** Build ZIP entries from results, de-duplicating any colliding output names. */
+function buildZipEntries(results: ConversionResult[]): ZipEntry[] {
   const seen = new Map<string, number>();
-  const entries = results.map((result) => {
+  return results.map((result) => {
     const original = result.outputFilename;
     const count = seen.get(original) ?? 0;
     seen.set(original, count + 1);
@@ -149,8 +198,93 @@ async function zipResults(results: ConversionResult[]): Promise<Blob> {
     }
     return { name, input: result.blob };
   });
+}
 
-  return downloadZip(entries).blob();
+/**
+ * Assemble results into a single ZIP Blob. Used as the fallback path and as a
+ * pure, testable unit (the streaming path below cannot be unit-tested).
+ */
+export async function buildZipBlob(results: ConversionResult[]): Promise<Blob> {
+  return downloadZip(buildZipEntries(results)).blob();
+}
+
+/** Minimal typing for the File System Access save-picker (not in lib.dom yet). */
+interface SaveFilePickerWindow {
+  showSaveFilePicker(options?: {
+    suggestedName?: string;
+    types?: { description?: string; accept: Record<string, string[]> }[];
+  }): Promise<FileSystemFileHandle>;
+}
+
+function supportsFileSystemAccess(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof (window as unknown as SaveFilePickerWindow).showSaveFilePicker ===
+      "function"
+  );
+}
+
+/**
+ * Download all results as one ZIP.
+ *
+ * On Chromium-based browsers the ZIP is STREAMED directly to the file the user
+ * picks (File System Access API) — it is never fully held in memory, so even
+ * hundreds of large images cannot exhaust the tab. Every other browser falls
+ * back to building the ZIP blob in memory and downloading it.
+ *
+ * Returns `false` if the user cancelled the save dialog, `true` otherwise.
+ */
+export async function downloadResultsAsZip(
+  results: ConversionResult[],
+  filename: string,
+): Promise<boolean> {
+  const entries = buildZipEntries(results);
+
+  if (supportsFileSystemAccess()) {
+    try {
+      const handle = await (
+        window as unknown as SaveFilePickerWindow
+      ).showSaveFilePicker({
+        suggestedName: filename,
+        types: [
+          { description: "ZIP archive", accept: { "application/zip": [".zip"] } },
+        ],
+      });
+
+      const writable = await handle.createWritable();
+      const response = downloadZip(entries);
+      if (response.body) {
+        await response.body.pipeTo(writable);
+      } else {
+        await writable.write(await response.blob());
+        await writable.close();
+      }
+      return true;
+    } catch (error) {
+      // The user dismissed the picker → not an error, and nothing to download.
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return false;
+      }
+      // ANY other failure — an unsupported context, a denied/locked write
+      // target, or a streaming error mid-write — must not lose the user's
+      // archive. Fall back to building the ZIP in memory and downloading it the
+      // ordinary way, so "Download all" always produces a file.
+      if (typeof console !== "undefined") {
+        console.error("Streaming ZIP save failed; using in-memory fallback.", error);
+      }
+      return fallbackZipDownload(entries, filename);
+    }
+  }
+
+  return fallbackZipDownload(entries, filename);
+}
+
+async function fallbackZipDownload(
+  entries: ZipEntry[],
+  filename: string,
+): Promise<boolean> {
+  triggerDownload(await downloadZip(entries).blob(), filename);
+  return true;
 }
 
 /**

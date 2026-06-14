@@ -65,7 +65,7 @@ export const svgToPngConfig: ToolConfig = {
     acceptedMimeTypes: ["image/svg+xml"],
     acceptedExtensions: [".svg"],
     maxFileSizeMB: 50,
-    maxBatchFiles: 50,
+    maxBatchFiles: 300,
   },
   output: {
     formats: ["png"],

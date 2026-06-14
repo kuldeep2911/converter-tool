@@ -79,9 +79,9 @@ test.describe("converters work with CSP active", () => {
 
     await page.getByRole("button", { name: "Convert", exact: true }).click();
 
-    // A per-file Download button appears only after a successful conversion.
+    // A per-file Download (icon) button appears only after a successful conversion.
     await expect(
-      page.getByRole("button", { name: "Download", exact: true }),
+      page.getByRole("button", { name: /^Download .+\.png$/ }),
     ).toBeVisible({ timeout: 15_000 });
 
     expect(cspErrors, cspErrors.join("\n")).toEqual([]);

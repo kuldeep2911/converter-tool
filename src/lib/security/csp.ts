@@ -63,14 +63,24 @@ const GOOGLE_FRAME_SRC = [
  *    previews and file reads work without any upload.
  */
 export function buildContentSecurityPolicy(nonce: string): string {
+  // `next dev` compiles modules with `eval()` for fast-refresh/HMR, which a
+  // strict policy would block (the page would render but never hydrate). Allow
+  // `'unsafe-eval'` ONLY in development — production stays strict (no eval).
+  const isDevelopment = process.env.NODE_ENV === "development";
+
+  const scriptSrc = [
+    "'self'",
+    `'nonce-${nonce}'`,
+    "'wasm-unsafe-eval'", // libheif WASM instantiation only — not unsafe-eval
+    ...GOOGLE_SCRIPT_SRC,
+  ];
+  if (isDevelopment) {
+    scriptSrc.push("'unsafe-eval'");
+  }
+
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
-    "script-src": [
-      "'self'",
-      `'nonce-${nonce}'`,
-      "'wasm-unsafe-eval'", // libheif WASM instantiation only — not unsafe-eval
-      ...GOOGLE_SCRIPT_SRC,
-    ],
+    "script-src": scriptSrc,
     "style-src": ["'self'", "'unsafe-inline'"], // Tailwind / Next inject styles
     "img-src": ["'self'", "data:", "blob:", ...GOOGLE_IMG_SRC],
     "font-src": ["'self'", "data:"],

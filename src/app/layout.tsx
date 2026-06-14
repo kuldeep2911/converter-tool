@@ -48,11 +48,21 @@ export default async function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      {/* suppressHydrationWarning: browser extensions (e.g. Grammarly) inject
+          attributes like data-gr-ext-installed onto <body> before React
+          hydrates. This suppresses warnings for body's OWN attributes only —
+          not its children — so real content mismatches are still reported. */}
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
         {/* Google Consent Mode default (denied) — must run before any ad/
-            analytics script. Authorized by the CSP nonce. */}
+            analytics script. Authorized by the CSP nonce.
+            suppressHydrationWarning: after the browser applies the nonce it
+            scrubs the `nonce` attribute from the DOM (a security measure), so
+            the server value legitimately differs from what the client reads.
+            The script has already executed during HTML parse, so this is a
+            benign, expected mismatch. */}
         <script
           nonce={nonce}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: CONSENT_DEFAULT_SNIPPET }}
         />
         <Header />

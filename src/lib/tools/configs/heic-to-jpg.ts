@@ -46,7 +46,7 @@ export const heicToJpgConfig: ToolConfig = {
       },
       {
         q: "Can I convert many HEIC files at once?",
-        a: "Yes. You can select a whole batch of photos and convert them together, then download the results as a single ZIP archive.",
+        a: "Yes — up to 300 photos in a single batch. They are decoded in parallel across multiple CPU cores for speed, and you can download all of them together as one ZIP archive.",
       },
       {
         q: "Will I lose image quality converting HEIC to JPG?",
@@ -68,7 +68,7 @@ export const heicToJpgConfig: ToolConfig = {
     acceptedMimeTypes: ["image/heic", "image/heif"],
     acceptedExtensions: [".heic", ".heif"],
     maxFileSizeMB: 200,
-    maxBatchFiles: 50,
+    maxBatchFiles: 300,
   },
   output: {
     formats: ["jpg", "png"],

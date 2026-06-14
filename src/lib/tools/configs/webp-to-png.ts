@@ -60,7 +60,7 @@ export const webpToPngConfig: ToolConfig = {
     acceptedMimeTypes: ["image/webp"],
     acceptedExtensions: [".webp"],
     maxFileSizeMB: 100,
-    maxBatchFiles: 50,
+    maxBatchFiles: 300,
   },
   output: {
     formats: ["png"],

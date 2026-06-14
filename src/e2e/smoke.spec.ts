@@ -46,9 +46,9 @@ test("SVG → PNG converts and downloads a .png", async ({ page }) => {
 
   await page.getByRole("button", { name: "Convert", exact: true }).click();
 
+  // Per-file download is an icon button labelled "Download <filename>.png".
   const downloadButton = page.getByRole("button", {
-    name: "Download",
-    exact: true,
+    name: /^Download .+\.png$/,
   });
   await expect(downloadButton).toBeVisible({ timeout: 15_000 });
 
