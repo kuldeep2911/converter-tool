@@ -7,7 +7,9 @@ entirely client-side, so there is no server compute to scale.
 
 1. **Import the repo** into Vercel (New Project → import `converter-tool`).
 2. **Framework preset:** Next.js (auto-detected). Build command `next build`,
-   output handled by Vercel automatically.
+   output handled by Vercel automatically. The Node version is pinned to **20.x**
+   (`engines.node` in `package.json` and `.nvmrc`), matching CI — Vercel honours
+   it automatically, so no dashboard change is required.
 3. **Production branch:** set to `main`
    (Settings → Git → Production Branch = `main`).
 4. **Preview branches:** every other branch (including `develop`) gets an
